@@ -31,16 +31,16 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.productexplorer.ui.theme.ProductExplorerTheme
 
 class MainActivity : ComponentActivity() {
@@ -51,8 +51,6 @@ class MainActivity : ComponentActivity() {
       ProductExplorerTheme {
         Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
           ProductCatalogContainer(
-            products = sampleProducts(),
-            categories = sampleCategories(),
             onProductClick = {},
             modifier = Modifier.padding(innerPadding)
           )
@@ -480,54 +478,19 @@ fun CategoryRow(
 
 @Composable
 fun ProductCatalogContainer(
-  products: List<ProductUI>,
-  categories: List<String>,
+  modifier: Modifier = Modifier,
   onProductClick: (ProductUI) -> Unit,
-  modifier: Modifier = Modifier
+  viewModel: ProductCatalogViewModel = viewModel()
 ) {
-  var searchQuery by rememberSaveable {
-    mutableStateOf("")
-  }
-
-  var showOnlyInStock by rememberSaveable {
-    mutableStateOf(false)
-  }
-
-  var favoriteProductIds by rememberSaveable {
-    mutableStateOf(listOf<Int>())
-  }
-
-  val filteredProducts = remember(products, searchQuery) {
-    products.filter { p ->
-      val matchesSearch = p.title.contains(searchQuery, ignoreCase = true) ||
-          p.brand.contains(searchQuery, ignoreCase = true) ||
-          p.category.contains(searchQuery, ignoreCase = true)
-      val matchesStock = !showOnlyInStock || p.stock > 0
-
-      matchesSearch && matchesStock
-    }
-  }
-
-  fun toggleFavorite(productId: Int) {
-    favoriteProductIds = if (favoriteProductIds.contains(productId))
-      favoriteProductIds - productId else favoriteProductIds + productId
-  }
-
   ProductCatalogScreen(
-    products = filteredProducts,
-    categories = categories,
-    searchQuery = searchQuery,
-    onSearchQueryChange = { newValue ->
-      searchQuery = newValue
-    },
-    showOnlyInStock = showOnlyInStock,
-    onToggleStockFilter = {
-      showOnlyInStock = !showOnlyInStock
-    },
-    favoriteProductIds = favoriteProductIds,
-    onFavoriteClick = { productId ->
-      toggleFavorite(productId)
-    },
+    products = viewModel.filteredProducts,
+    categories = viewModel.categories,
+    searchQuery = viewModel.searchQuery,
+    onSearchQueryChange = viewModel::onSearchQueryChange,
+    showOnlyInStock = viewModel.showOnlyInStock,
+    onToggleStockFilter = viewModel::onToggleStockFilter,
+    favoriteProductIds = viewModel.favoriteProductIds,
+    onFavoriteClick = viewModel::onFavoriteClick,
     onProductClick = onProductClick,
     modifier = modifier
   )
@@ -609,6 +572,42 @@ fun ProductCatalogScreen(
   }
 }
 
+class ProductCatalogViewModel: ViewModel() {
+  private val allProducts: List<ProductUI> = sampleProducts()
+  val categories: List<String> = sampleCategories()
+
+  var searchQuery by mutableStateOf("")
+    private set
+
+  var showOnlyInStock by mutableStateOf(false)
+    private set
+
+  var favoriteProductIds by mutableStateOf(listOf<Int>())
+    private set
+
+  val filteredProducts: List<ProductUI>
+    get() = allProducts.filter { p ->
+      val matchesSearch = p.title.contains(searchQuery, ignoreCase = true) ||
+          p.brand.contains(searchQuery, ignoreCase = true) ||
+          p.category.contains(searchQuery, ignoreCase = true)
+      val matchesStock = !showOnlyInStock || p.stock > 0
+      matchesSearch && matchesStock
+    }
+
+  fun onSearchQueryChange(newValue: String) {
+    searchQuery = newValue
+  }
+
+  fun onToggleStockFilter() {
+    showOnlyInStock = !showOnlyInStock
+  }
+
+  fun onFavoriteClick(productId: Int) {
+    favoriteProductIds = if (favoriteProductIds.contains(productId)) favoriteProductIds - productId
+                         else favoriteProductIds + productId
+  }
+}
+
 fun sampleProductOutOfStock(): ProductUI {
   return ProductUI(
     id = 1,
@@ -675,10 +674,17 @@ fun sampleProducts(): List<ProductUI> {
 @Composable
 fun ProductCatalogContainerLightPreview() {
   ProductExplorerTheme(darkTheme = false) {
-    ProductCatalogContainer(
+    ProductCatalogScreen(
       products = sampleProducts(),
       categories = sampleCategories(),
+      searchQuery = "",
+      onSearchQueryChange = {},
+      showOnlyInStock = false,
+      onToggleStockFilter = {},
+      favoriteProductIds = listOf(1),
+      onFavoriteClick = {},
       onProductClick = {}
+
     )
   }
 }
@@ -687,9 +693,15 @@ fun ProductCatalogContainerLightPreview() {
 @Composable
 fun ProductCatalogContainerDarkPreview() {
   ProductExplorerTheme(darkTheme = true) {
-    ProductCatalogContainer(
+    ProductCatalogScreen(
       products = sampleProducts(),
       categories = sampleCategories(),
+      searchQuery = "audio",
+      onSearchQueryChange = {},
+      showOnlyInStock = true,
+      onToggleStockFilter = {},
+      favoriteProductIds = listOf(2),
+      onFavoriteClick = {},
       onProductClick = {}
     )
   }
